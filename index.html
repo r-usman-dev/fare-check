@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="$60 Check">
+<title>$60 Fare Check</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f7;--card:#fff;--ink:#0b2150;--line:#c5cfdd}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1526;--card:#18233b;--ink:#eef3ff;--line:#334361}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px)}
+main{max-width:520px;margin:auto}
+h1{font-size:1.35rem;margin:0 0 10px}
+input{box-sizing:border-box;width:100%;font-size:18px;padding:14px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink)}
+ul{list-style:none;margin:4px 0;padding:0;background:var(--card);border-radius:10px}
+li button{width:100%;text-align:left;padding:13px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font-size:15px}
+#out{margin:12px 0;padding:18px;border-radius:12px;background:var(--card);text-align:center}
+#out b{display:block;font-size:1.6rem}
+#out.yes{background:#0a7a35;color:#fff}#out.no{background:#c01c28;color:#fff}
+#map{height:52vh;border-radius:12px}
+p{font-size:13px;opacity:.8}
+</style></head><body><main>
+<h1>Airport to CBD $60 fare check</h1>
+<input id="q" type="search" placeholder="Type a CBD address" autocomplete="off">
+<ul id="list"></ul>
+<div id="out" aria-live="polite">Search an address to check it.</div>
+<div id="map"></div>
+<p>Only for unbooked trips from a Sydney Airport rank into the zone. Maxi fare is $80 (5+ passengers or on request). The boundary is traced by hand, so check the official map for addresses near the edge.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const Z=[[-33.8550,151.2095],[-33.8570,151.2103],[-33.8592,151.2106],[-33.8606,151.2092],[-33.8613,151.2108],[-33.8608,151.2130],[-33.8575,151.2141],[-33.8561,151.2151],[-33.8570,151.2163],[-33.8602,151.2170],[-33.8628,151.2173],[-33.8643,151.2192],[-33.8627,151.2214],[-33.8593,151.2224],[-33.8600,151.2238],[-33.8640,151.2229],[-33.8678,151.2220],[-33.8695,151.2206],[-33.8710,151.2199],[-33.8727,151.2172],[-33.8725,151.2157],[-33.8749,151.2154],[-33.8746,151.2132],[-33.8762,151.2129],[-33.8793,151.2101],[-33.8825,151.2092],[-33.8852,151.2083],[-33.8838,151.2045],[-33.8852,151.2036],[-33.8842,151.2025],[-33.8790,151.1998],[-33.8733,151.1966],[-33.8721,151.1988],[-33.8690,151.1971],[-33.8687,151.1981],[-33.8712,151.1987],[-33.8735,151.1993],[-33.8752,151.2006],[-33.8747,151.2020],[-33.8722,151.2022],[-33.8705,151.2015],[-33.8670,151.2012],[-33.8620,151.2008],[-33.8590,151.2005],[-33.8578,151.2017],[-33.8562,151.2008],[-33.8545,151.2022],[-33.8547,151.2062],[-33.8533,151.2080]];
+const ROADS=/harris|allen|murray|william|college|wentworth|elizabeth|chalmers|devonshire|\blee\b|riley|sir john young|lincoln|cowper/i;
+function inside(a,o){let c=false;for(let i=0,j=Z.length-1;i<Z.length;j=i++){const[y1,x1]=Z[i],[y2,x2]=Z[j];if((y1>a)!=(y2>a)&&o<(x2-x1)*(a-y1)/(y2-y1)+x1)c=!c}return c}
+function edge(a,o){const kx=92500,ky=111000;return Math.min(...Z.map(([y1,x1],i)=>{const[y2,x2]=Z[(i+1)%Z.length];const dx=(x2-x1)*kx,dy=(y2-y1)*ky,px=(o-x1)*kx,py=(a-y1)*ky,t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-t*dx,py-t*dy)}))}
+const $=id=>document.getElementById(id);
+let map,pin;
+if(window.L){map=L.map('map');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);map.fitBounds(L.polygon(Z,{color:'#0b2150',fillColor:'#1a73e8',fillOpacity:.2}).addTo(map).getBounds())}
+function pick(r){
+ $('list').textContent='';$('q').value=r.label;$('q').blur();
+ const d=edge(r.lat,r.lon),road=d<60&&ROADS.test(r.street),ok=inside(r.lat,r.lon)||road;
+ const o=$('out');o.className=ok?'yes':'no';o.textContent='';
+ const add=(t,x)=>{const e=document.createElement(t);e.textContent=x;o.append(e)};
+ add('b',ok?'GOOD / ELIGIBLE':'NOT ELIGIBLE');add('div',ok?'$60 fixed fare':'Use meter');
+ if(d<60)add('div','⚠️ Close to the boundary. Check the official map.');
+ if(!r.exact)add('div','⚠️ Street number not found. This result is for the street or area only.');
+ if(map){if(pin)pin.remove();pin=L.circleMarker([r.lat,r.lon],{radius:10,color:'#fff',weight:3,fillColor:'#111',fillOpacity:1}).addTo(map);map.setView([r.lat,r.lon],16)}
+}
+let timer,ctl;
+$('q').addEventListener('input',()=>{
+ clearTimeout(timer);if(ctl)ctl.abort();
+ $('out').className='';$('out').textContent='Choose an address from the list.';
+ const q=$('q').value.trim();if(q.length<3){$('list').textContent='';return}
+ timer=setTimeout(async()=>{
+  ctl=new AbortController();
+  try{
+   const res=await fetch('https://photon.komoot.io/api/?limit=6&lat=-33.87&lon=151.207&bbox=150.9,-34.05,151.35,-33.7&q='+encodeURIComponent(q),{signal:ctl.signal});
+   if(!res.ok)throw Error();
+   const j=await res.json();$('list').textContent='';
+   const num=(q.match(/^(?:\w+\/)?(\d+)/)||[])[1];
+   j.features.forEach(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;
+    const label=[p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.district,p.postcode].filter(Boolean).join(', ');
+    const b=document.createElement('button');b.textContent=label;
+    b.onclick=()=>pick({lat,lon,label,street:p.street||p.name||'',exact:p.type!='street'&&(!num||String(p.housenumber||'').includes(num))});
+    const li=document.createElement('li');li.append(b);$('list').append(li)});
+   if(!j.features.length)$('out').textContent='No match. Try the street name and suburb.';
+  }catch(e){if(e.name!='AbortError')$('out').textContent='Search failed. Check your connection and try again.'}
+ },400)});
+const c=document.createElement('canvas');c.width=c.height=180;const g=c.getContext('2d');
+g.fillStyle='#0b2150';g.fillRect(0,0,180,180);g.fillStyle='#ffd21f';g.font='bold 80px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('$60',90,94);
+const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL();document.head.append(l);
+</script></body></html>
